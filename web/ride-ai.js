@@ -82,6 +82,7 @@
   // 台北線：9025A 時刻表有「約到松山機場」的時間，直接相減。
   const TAXI_WAIT = { base: 8, peak: 12, rain: 15, both: 18 };   // 叫車等待分鐘（估計值）
   const GATHER_MIN = 20;      // 自己開一團時，預估揪到人需要的時間
+  const MARGIN_MIN = 10;      // 有指定抵達時間時，計程車、拼車提早 10 分鐘到，不要剛好卡在指定時間
   const BUFFER_MIN = 2;       // 提早到站牌的緩衝
 
   const LS = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
@@ -119,26 +120,34 @@
   /* ---------- 算出所有方案（純程式） ---------- */
   function compute(){
     const dest = CM.dest, D = DESTS[dest], O = ORIGINS[CM.origin] || ORIGINS.gate;
-    const now = A.nowMin(), hour = new Date().getHours(), night = hour >= 23 || hour < 5;
+    const now = A.nowMin();
     const sc = weatherNow(); const { rain, peak } = sc;
     const party = CM.party, plans = [];
+    // 有指定抵達時間：從抵達時間往回推「最晚幾點出發」，不是一律現在出發。
+    // 指定的時間今天已經過了（超過 1 小時）就算明天，例如晚上 11 點問「5 點到高鐵」＝明天 17:00。
+    const target = CM.arriveBy ? toMin(CM.arriveBy) + (toMin(CM.arriveBy) < now - 60 ? 1440 : 0) : null;
 
     // 1) 步行＋公車
     const [stop, w0] = O.stop[dest];
     const walk = Math.ceil(w0 * (rain ? 1.3 : 1));
-    const list = A.trips(dest);
-    const idx = list.findIndex(x => x.t >= now + walk + BUFFER_MIN);
+    const busExtra = (rain ? 5 : 0) + (peak ? D.peakBus : 0);
+    const rideOf = x => routeRide(dest, x.tomorrow ? { ...x, t: x.t - 1440 } : x) + busExtra;
+    let cands = A.trips(dest).filter(x => x.t >= now + walk + BUFFER_MIN);
+    if (target != null && target >= 1440 && A.tripsTomorrow) cands = cands.concat(A.tripsTomorrow(dest).map(x => ({ ...x, t: x.t + 1440, tomorrow: true })));
+    let idx = cands.length ? 0 : -1;
+    if (target != null){ for (let i = cands.length - 1; i >= 0; i--) if (cands[i].t + rideOf(cands[i]) <= target){ idx = i; break; } }   // 準時到的最晚一班
     if (idx >= 0){
-      const trip = list[idx];
-      const ride = routeRide(dest, trip) + (rain ? 5 : 0) + (peak ? D.peakBus : 0);
-      const wait = trip.t - now - walk;
+      const list = cands, trip = list[idx];
+      const ride = rideOf(trip);
+      const wait = target != null ? BUFFER_MIN : trip.t - now - walk;   // 有指定時間：算好時間出門，提早 2 分鐘到站牌
       const notes = [];
+      if (trip.tomorrow) notes.push(["這是明天的班次"]);
       if (trip.approx) notes.push(["公車時間是客運的預估，建議提早 ", BUFFER_MIN, " 分鐘到站牌"]);
       if (wait > 20) notes.push(["到站後要等 ", wait, " 分鐘"]);
       if (CM.luggage && dest !== "tpe") notes.push(["大行李搭市區公車比較不方便"]);
       let nextArrive = null;
       if (peak){ const n2 = list[idx + 1];
-        if (n2){ nextArrive = n2.t + routeRide(dest, n2) + (rain ? 5 : 0) + D.peakBus; notes.push(["尖峰可能客滿；改搭下一班 ", hm(n2.t), "，約 ", hm(nextArrive), " 到"]); }
+        if (n2){ nextArrive = n2.t + rideOf(n2); notes.push(["尖峰可能客滿；改搭下一班 ", hm(n2.t), "，約 ", hm(nextArrive), " 到"]); }
         else notes.push(["尖峰可能客滿，而且這是今天最後一班"]); }
       if (rain && walk > 3) notes.push(["下雨走到站牌約 ", walk, " 分鐘，記得帶傘"]);
       plans.push({ id: "bus", kind: "bus", name: ["步行＋公車 ", trip.route], route: trip.route, trip, stop,
@@ -153,13 +162,16 @@
 
     // 2) 計程車（自己叫）
     const tWait = rain && peak ? TAXI_WAIT.both : rain ? TAXI_WAIT.rain : peak ? TAXI_WAIT.peak : TAXI_WAIT.base;
-    const tWalk = night ? O.nightWalk : 0;
     const tRide = D.taxiRide + (peak ? D.peakTaxi : 0) + (rain ? 5 : 0);
+    const latest = target != null ? target - MARGIN_MIN - tRide : null;   // 車子最晚幾點要開
+    const tAt = ((Math.max(now, latest ?? now) % 1440) + 1440) % 1440, night = tAt >= 1380 || tAt < 300;
+    const tWalk = night ? O.nightWalk : 0;
+    const tDep = Math.max(now + tWalk + tWait, latest ?? -Infinity);
     const taxiNotes = [];
     if (D.taxi[0] !== D.taxi[1]) taxiNotes.push(["車資是依桃園市計程車費率推算的區間，實際以跳表或叫車 App 為準"]);
     if (night && tWalk) taxiNotes.push(["23:00–05:00 車輛不能進校園，要走到正門上車"]);
     if (rain) taxiNotes.push(["下雨叫車要等比較久"]);
-    plans.push({ id: "taxi", kind: "taxi", name: ["計程車（自己叫）"], depart: now + tWalk + tWait, arrive: now + tWalk + tWait + tRide,
+    plans.push({ id: "taxi", kind: "taxi", name: ["計程車（自己叫）"], depart: tDep, arrive: tDep + tRide,
       walk: tWalk, wait: tWait, ride: tRide, cost: perPerson(D.taxi, party), costTotal: D.taxi, people: party, notes: taxiNotes,
       pros: CM.luggage ? ["行李放後車廂"] : [] });
 
@@ -167,7 +179,7 @@
     const nowMs = Date.now();
     const need = party;
     const same = A.rides().filter(r => /中央大學/.test(r.from || "") && D.match.test(r.to || ""));
-    const join = same.filter(r => r.when >= nowMs + tWalk * 60e3 && r.when <= nowMs + 3 * 3600e3 && A.seatsLeft(r) >= need && r.uid !== A.uid())
+    const join = same.filter(r => r.when >= nowMs + tWalk * 60e3 && r.when <= nowMs + Math.max(180, target != null ? target - tRide - now : 0) * 60e3 && A.seatsLeft(r) >= need && r.uid !== A.uid())
       .sort((a, b) => a.when - b.when)[0];
     const poolNotes = [];
     if (CM.luggage) poolNotes.push(["大行李可能要多占一個座位，先在討論區說一聲"]);
@@ -178,15 +190,15 @@
         notes: [["以團主設定的出發時間 ", hm(dep), " 計算"], ...poolNotes], pros: ["比自己叫車便宜"] });
     } else if (party < 4) {
       poolNotes.unshift(["目前沒有同方向的團，揪人約需 ", GATHER_MIN, " 分鐘（估計）；揪不到就要自己付全額"]);
-      const dep = now + GATHER_MIN;
+      const dep = Math.max(now + GATHER_MIN, latest ?? -Infinity);
       plans.push({ id: "pool", kind: "pool", name: ["自己開一團拼車"], ride: tRide, wait: GATHER_MIN, walk: 0, depart: dep, arrive: dep + tRide,
         cost: perPerson(D.taxi, 4), costTotal: D.taxi, people: 4, openNew: true, notes: poolNotes, pros: ["4 人分攤最划算"] });
     }
 
     // ---------- 選首選（程式決定） ----------
-    const target = CM.arriveBy ? toMin(CM.arriveBy) + (toMin(CM.arriveBy) < now - 60 ? 1440 : 0) : null;
     const avail = plans.filter(p => !p.unavailable);
-    for (const p of avail){ p.total = p.arrive - now; p.onTime = target == null ? null : p.arrive <= target; }
+    // leave＝出門（公車、計程車）或開團揪人（拼車）的時間；total＝從那時起到抵達的分鐘數
+    for (const p of avail){ p.leave = p.depart - p.wait - p.walk; p.total = p.arrive - p.leave; p.onTime = target == null ? null : p.arrive <= target; }
     let pool = target == null ? avail : avail.filter(p => p.onTime);
     const noneOnTime = target != null && !pool.length;
     if (!pool.length) pool = avail;
@@ -206,11 +218,11 @@
   function payloadOf(R){
     return {
       from: R.O.label, to: R.D.label, now: hm(R.now),
-      conditions: { arriveBy: CM.arriveBy || null, bigLuggage: R.luggage, people: R.party, priority: { time: "趕時間（最早到）", money: "省錢", balanced: "時間與費用平衡" }[R.priority] },
+      conditions: { arriveBy: CM.arriveBy ? (R.target >= 1440 ? "明天 " : "") + CM.arriveBy : null, bigLuggage: R.luggage, people: R.party, priority: { time: "趕時間（最早到）", money: "省錢", balanced: "時間與費用平衡" }[R.priority] },
       scenario: { rain: R.sc.rain, peak: R.sc.peak, simulated: R.sc.simulated, ...(R.sc.pop != null ? { rainChancePct: R.sc.pop } : {}) },
       pick: R.pick.id, noneArrivesOnTime: R.noneOnTime, sameDirectionRides: R.sameCount,
       plans: R.plans.map(p => p.unavailable ? { id: p.id, name: flat(p.name), unavailable: true, notes: p.notes.map(flat) } : {
-        id: p.id, name: flat(p.name), depart: hm(p.depart), arrive: "約 " + hm(p.arrive), totalMin: p.total, walkMin: p.walk, waitMin: p.wait, rideMin: p.ride,
+        id: p.id, name: flat(p.name), leaveAt: (p.leave >= 1440 ? "明天 " : "") + hm(p.leave), depart: (p.depart >= 1440 ? "明天 " : "") + hm(p.depart), arrive: "約 " + hm(p.arrive), totalMin: p.total, walkMin: p.walk, waitMin: p.wait, rideMin: p.ride,
         [p.cost[0] === p.cost[1] ? "costPerPerson" : "costRangePerPerson"]: p.cost[0] === p.cost[1] ? p.cost[0] : p.cost,
         ...(p.stop ? { boardAt: p.stop } : {}), ...(p.onTime != null ? { arrivesOnTime: p.onTime } : {}),
         ...(p.vsPick ? { diffVsPick: p.vsPick } : {}), notes: p.notes.map(flat) }),
@@ -219,7 +231,7 @@
   // AI 用不了時，程式自己寫首選句子（片段分開，讓 i18n 能逐段翻成英文）
   function fallbackHero(R){
     const p = R.pick;
-    return [p.name, "：", "出發時間 ", hm(p.depart), "・", "抵達約 ", hm(p.arrive), "・", "每人 ", costText(p.cost), " 元"];
+    return [p.name, "：", "出發時間 ", p.depart >= 1440 ? "明天 " : "", hm(p.depart), "・", "抵達約 ", hm(p.arrive), "・", "每人 ", costText(p.cost), " 元"];
   }
 
   async function runAI(){

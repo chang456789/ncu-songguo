@@ -235,7 +235,7 @@
     "每人 ":"Each ", "：":": ", "（":" (", "）":")",
     "，約":", arriving ~", "到":"", "公車時間是客運的預估，建議提早":"Bus times are the operator's estimates — get to the stop", "分鐘到站牌":"min early",
     "到站後要等":"You'll wait", "大行李搭市區公車比較不方便":"Big luggage is awkward on city buses", "尖峰可能客滿；改搭下一班":"Rush hour — the bus may be full; the next one is at", "尖峰可能客滿，而且這是今天最後一班":"Rush hour — the bus may be full, and it's the last one today",
-    "下雨走到站牌約":"Walking to the stop in the rain takes ~", "分鐘，記得帶傘":"min — bring an umbrella", "今天往這個方向的公車已經收班":"No more buses this way today", "明天首班":"First bus tomorrow:",
+    "下雨走到站牌約":"Walking to the stop in the rain takes ~", "分鐘，記得帶傘":"min — bring an umbrella", "今天往這個方向的公車已經收班":"No more buses this way today", "這是明天的班次":"This is tomorrow's bus", "明天首班":"First bus tomorrow:",
     "車資是依桃園市計程車費率推算的區間，實際以跳表或叫車 App 為準":"Fare range estimated from Taoyuan taxi rates — the meter or ride-hailing app is final", "23:00–05:00 車輛不能進校園，要走到正門上車":"Cars can't enter campus 23:00–05:00 — walk to the Main Gate", "下雨叫車要等比較久":"Taxis take longer to arrive in the rain", "大行李可能要多占一個座位，先在討論區說一聲":"Big luggage may take an extra seat — mention it in the discussion",
     "以團主設定的出發時間":"Based on the host's departure time", "計算":"", "目前沒有同方向的團，揪人約需":"No ride share going your way yet — gathering people takes about", "分鐘（估計）；揪不到就要自己付全額":"min (estimate); if nobody joins, you pay the full fare",
     "AI 正在分析…":"AI is analyzing…", "AI 尚未設定，先顯示程式算好的結果。":"AI isn't set up yet — showing the calculated comparison.", "AI 使用太頻繁了，請等一分鐘再試。先顯示程式算好的結果。":"Too many AI requests — please wait a minute. Showing the calculated comparison.", "AI 回應逾時，先顯示程式算好的結果。":"The AI timed out — showing the calculated comparison.",

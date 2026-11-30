@@ -789,7 +789,7 @@ const RA = window.sgRideAI || { init(){}, commuteCard:()=>null, isPick:()=>false
   rideBox:()=>null, rideBadges:()=>null, TAGS:[], LUGGAGE:{}, myTags:()=>[] };
 RA.init({ h, tr:s=>I18N.tr(s), lang:()=>I18N.lang, renderKeep:()=>renderKeep(), canPost:()=>canPost(), uid:()=>S.uid,
   bus:BUS, nowMin:()=>nowMin(), fromMin:m=>fromMin(m),
-  trips:d=>trips(d,"out",dayCtx()).filter(x => !x.offBoard), tomorrow:d=>nextTrips(d,"out",1).tomorrow,
+  trips:d=>trips(d,"out",dayCtx()).filter(x => !x.offBoard), tomorrow:d=>nextTrips(d,"out",1).tomorrow, tripsTomorrow:d=>trips(d,"out",dayCtx(new Date(Date.now()+864e5))).filter(x => !x.offBoard),
   rides:()=>upcomingRides(), seatsLeft:r=>Math.max(0, (r.seats||0) - 1 - (S.riders[r.id]?.size||0)),
   weather:()=>{ const w = loadWeather(); return w.data ? upcomingHours(w.data)[0] || null : null; },
   goBus:d=>{ S.busDest=d; LS.set("pc.busDest",d); S.busDir="out"; LS.set("pc.busDir","out"); S.space.transit="bus"; saveSpace(); go("transit"); },
