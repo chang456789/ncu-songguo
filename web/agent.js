@@ -273,6 +273,8 @@
       if (a.kind === "prof"){
         const pj = await get("/api/ncu-profs?q=" + encodeURIComponent(a.keyword));
         if (!pj) return { result: { error: "unavailable" }, cards: [], summary: ["學校的教師資料暫時連不上，請稍後再試。"] };
+        // 查不到這位教授（例如關鍵字其實是課名）：改查課程
+        if (!pj.profs.length) return TOOLS.find_course({ ...a, kind: "course" });
         const profs = pj.profs.slice(0, 3);
         let taught = [];
         if (profs.length === 1){ const cj = await get("/api/ncu-courses?q=" + encodeURIComponent(profs[0].name)); taught = cj ? cj.courses.filter(c => c.teachers.includes(profs[0].name)).slice(0, 5) : []; }
