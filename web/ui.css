@@ -410,6 +410,9 @@ nav.bottom .tab[aria-current="page"] .px-icon{filter:none;opacity:1;transform:sc
 .ai-fab{background:var(--pine)!important;color:var(--pine-ink)!important;box-shadow:var(--shadow-2)!important}
 .ghost,.chip,.going,.ai-chip,.spbtn,.ra-qbtn,.ideas button,.ai-sug,.ai-card-btn,.iconbtn,.mic-btn,.px-ask{box-shadow:none!important}
 .chip[aria-pressed="true"],.going.on,.ai-chip[aria-pressed="true"]{background:var(--pine)!important;border-color:var(--pine)!important;color:var(--pine-ink)!important}
+/* 選取中的標籤被滑過（手機點完後會一直停在 hover 狀態）：維持綠底白字。
+   上面的 .chip:hover 會把字改成松綠色，優先順序又比較高，選取的標籤就變成綠底綠字、看不見 */
+.chip[aria-pressed="true"]:hover:not(:disabled),.going.on:hover:not(:disabled),.ai-chip[aria-pressed="true"]:hover:not(:disabled){background:var(--pine)!important;border-color:var(--pine)!important;color:var(--pine-ink)!important}
 @media (prefers-reduced-motion:no-preference){ .primary:active:not(:disabled),.ghost:active:not(:disabled),.chip:active:not(:disabled){transform:scale(.96)} }
 
 /* ---------- 照片：1:1 或 4:5，可以左右滑 ---------- */
