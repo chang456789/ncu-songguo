@@ -73,18 +73,20 @@ const DAYS = "一二三四五六日";
 // 節次 → 開始的整點（第 1 節 08:00…第 4 節 11:00、Z 中午 12:00、第 5 節 13:00…第 9 節 17:00、A 18:00…D 21:00）
 const PERIOD = { 1: 8, 2: 9, 3: 10, 4: 11, Z: 12, 5: 13, 6: 14, 7: 15, 8: 16, 9: 17, A: 18, B: 19, C: 20, D: 21 };
 const hh = h => String(h).padStart(2, "0");
+const EN_DAY = { Mon: "一", Tue: "二", Wed: "三", Thu: "四", Fri: "五", Sat: "六", Sun: "日" };
 
 function parseTimes(raw) {
   const rooms = {}, times = [];
   for (const line of raw.split("\n").map(s => s.trim()).filter(Boolean)) {
     const full = /\s\((.+)\)\s*$/.exec(line);   // 教室全名可能有括號，例如「健雄館(科學四館)-101」
-    const m = /^([一二三四五六日])([0-9ZA-D]+)(?:\/([^\s(]+))?/.exec(line);
+    // 星期可能是中文（二12）或英文（Tue12）：學校系統 2026/12 起時間欄有時只給英文
+    const m = /^([一二三四五六日]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)([0-9ZA-D]+)(?:\/([^\s(]+))?/.exec(line);
     if (!m) continue;
     const ps = [...m[2]].filter(p => p in PERIOD);
     if (!ps.length) continue;
     const room = m[3] || "";
     if (room && full) rooms[room] = full[1].trim();
-    times.push({ day: m[1], periods: m[2], start: `${hh(PERIOD[ps[0]])}:00`, end: `${hh(PERIOD[ps.at(-1)])}:50`, room });
+    times.push({ day: EN_DAY[m[1]] || m[1], periods: m[2], start: `${hh(PERIOD[ps[0]])}:00`, end: `${hh(PERIOD[ps.at(-1)])}:50`, room });
   }
   // 教室全名常常只寫在最後一行，用 rooms 對照表（以教室代號為 key）讓每一行都查得到
   return { times: times.sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day)), rooms };

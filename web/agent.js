@@ -177,10 +177,10 @@
       const c = r.commuteFor(a), R = c.R, p = R.pick, D = r.DESTS[a.dest], O = r.ORIGINS[a.origin || "gate"];
       const cards = [{ kind: "commute", icon: "⇄", title: ["交通精算：", O.label, " → ", D.label], sub: c.hero, action: () => r.showCommute(a) }];
       const bus = R.plans.find(x => x.kind === "bus" && !x.unavailable);
-      if (bus) cards.push({ kind: "bus", icon: "🚌", title: [bus.route, "・", bus.stop, " 上車 ", r.hm(bus.depart)], sub: ["約 ", r.hm(bus.arrive), " 到・", bus.cost[0], " 元", bus.onTime === false ? "・來不及" : ""],
+      if (bus) cards.push({ kind: "bus", icon: "🚌", title: [bus.route, "・", bus.stop, " 上車 ", bus.depart >= 1440 ? "明天 " : "", r.hm(bus.depart)], sub: ["約 ", r.hm(bus.arrive), " 到・", bus.cost[0], " 元", bus.onTime === false ? "・來不及" : ""],
         action: () => { r.showCommute(a); A.goBus(a.dest); } });
       if (p.kind !== "bus") cards.push({ kind: "draft", icon: "＋", title: ["開一團拼車"], sub: [O.label, " → ", D.label],
-        action: () => A.openRide(r.draftForm({ from: O.place, to: D.place, when: localISO(new Date(Date.now() + 20 * 60e3)), luggage: a.luggage ? "heavy" : "none" })) });
+        action: () => A.openRide(r.draftForm({ from: O.place, to: D.place, when: localISO(new Date(Date.now() + Math.max(20, ((R.plans.find(x => x.kind === "pool" && !x.joinRide) || {}).depart ?? 0) - R.now) * 60e3)), luggage: a.luggage ? "heavy" : "none" })) });
       return { result: c.payload, cards, summary: c.hero };
     },
     find_rides(a){
