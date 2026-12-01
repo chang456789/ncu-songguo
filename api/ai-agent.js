@@ -175,6 +175,11 @@ function cleanRoute(j, places, message = ""){
   else if (tool === "find_food") args = { budget: int(a.budget, 1, 3), type: pick(a.type, FOOD_TYPES), maxWalkMin: int(a.maxWalkMin, 1, 60), keyword: text(a.keyword, 20) };
   if (tool === "commute" && !args.dest) return { tool: "none", args: {} };   // 沒有目的地就無法精算
   if (tool === "find_course" && !args.keyword) return { tool: "none", args: {} };
+  // 用原話修正查課還是查人（實測「微積分是誰教的」被選成 prof，查教授查不到微積分）
+  if (tool === "find_course"){
+    if (/誰教|哪位老師|哪個老師|在哪上課|教室|幾點上|上課時間|學分|必修|選修|[A-Z]{2,4}\s?\d{4}/i.test(message)) args.kind = "course";
+    else if (/信箱|email|e-mail|研究|專長|辦公室|系有哪些(?:教授|老師)/i.test(message)) args.kind = "prof";
+  }
   // 沒說上午或下午的 1～6 點一律當下午：AI 偶爾會依現在時間（例如凌晨）算成 05:00，這裡依原話修正
   if (tool === "commute") args.arriveBy = pmFix(args.arriveBy, message);
   if ((tool === "find_rides" || tool === "draft_ride") && args.when) args.when = args.when.slice(0, 11) + pmFix(args.when.slice(11), message);

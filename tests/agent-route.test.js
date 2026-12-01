@@ -144,6 +144,9 @@ ok(cleanRoute({ tool: "create_post_draft", args: { space: "m:all", category: "�
   ok(cleanRoute({ tool: "web_search", args: { query: "What's trending to eat near NCU" }, confidence: 0.9 }, P, "What's trending to eat near NCU?").args.query === "中央大學 熱門 美食 餐廳 附近", "正式網站實測：AI 給英文查詢字串 → 換成中文");
   ok(cleanRoute({ tool: "web_search", args: { query: "x" }, confidence: 0.3 }, P, "中壢新開的咖啡廳").tool === "none", "web_search：沒把握 → none");
   if (saved) process.env.TAVILY_API_KEY = saved; else delete process.env.TAVILY_API_KEY; }
+// find_course：用原話修正查課／查人
+ok(cleanRoute({ tool: "find_course", args: { keyword: "微積分", kind: "prof" }, confidence: 0.9 }, P, "微積分是誰教的").args.kind === "course", "find_course：「微積分是誰教的」被選成 prof → 改成 course（正式網站實測）");
+ok(cleanRoute({ tool: "find_course", args: { keyword: "彭俊文", kind: "course" }, confidence: 0.9 }, P, "彭俊文老師的信箱").args.kind === "prof", "find_course：問信箱 → prof");
 // weather 工具：伺服器抓不到預報時改用前端送來的預報，並挑出問的那一天
 { const { weatherResult } = require(path.join(ROOT, "api/ai-agent.js"));
   const NOW = new Date("2026-11-23T22:30:00+08:00").getTime();   // 台灣晚上 10 點半（UTC 已經是同一天下午）
